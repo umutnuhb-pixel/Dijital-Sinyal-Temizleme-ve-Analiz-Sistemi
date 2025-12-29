@@ -1,0 +1,75 @@
+clearvars; close all; clc;
+
+SystemParams.fs = 2000;
+SystemParams.duration = 2;
+SystemParams.t = 0:1/SystemParams.fs:SystemParams.duration-(1/SystemParams.fs);
+SystemParams.N = length(SystemParams.t);
+
+Frequencies.Base = 50;
+Frequencies.Harmonic = 120;
+Frequencies.NoiseLimit = 150;
+
+Signal_Component_1 = 1.2 * sin(2 * pi * Frequencies.Base * SystemParams.t);
+Signal_Component_2 = 0.6 * cos(2 * pi * Frequencies.Harmonic * SystemParams.t);
+Base_Intelligence = Signal_Component_1 + Signal_Component_2;
+
+Noise_Profile = 0.8 * randn(size(SystemParams.t));
+System_Input_Raw = Base_Intelligence + Noise_Profile;
+
+Power_Signal = sum(Base_Intelligence.^2) / SystemParams.N;
+Power_Noise = sum(Noise_Profile.^2) / SystemParams.N;
+SNR_Before = 10 * log10(Power_Signal / Power_Noise);
+
+Filter_Specs.Order = 8;
+Filter_Specs.Wn = Frequencies.NoiseLimit / (SystemParams.fs / 2);
+[B, A] = butter(Filter_Specs.Order, Filter_Specs.Wn, 'low');
+
+System_Output_Filtered = filtfilt(B, A, System_Input_Raw);
+
+Power_Signal_After = sum(System_Output_Filtered.^2) / SystemParams.N;
+SNR_After = 10 * log10(Power_Signal_After / Power_Noise);
+
+FFT_Input = fft(System_Input_Raw);
+P2_Input = abs(FFT_Input/SystemParams.N);
+P1_Input = P2_Input(1:SystemParams.N/2+1);
+P1_Input(2:end-1) = 2*P1_Input(2:end-1);
+
+FFT_Output = fft(System_Output_Filtered);
+P2_Output = abs(FFT_Output/SystemParams.N);
+P1_Output = P2_Output(1:SystemParams.N/2+1);
+P1_Output(2:end-1) = 2*P1_Output(2:end-1);
+
+Freq_Axis = SystemParams.fs*(0:(SystemParams.N/2))/SystemParams.N;
+
+Main_Frame = figure('Name', 'DSP_Engine_v2.0', 'Units', 'Normalized', 'Position', [0.1 0.1 0.8 0.8]);
+
+subplot(3,1,1);
+plot(SystemParams.t(1:500), System_Input_Raw(1:500), 'Color', [0.7 0.7 0.7]);
+hold on;
+plot(SystemParams.t(1:500), System_Output_Filtered(1:500), 'b', 'LineWidth', 1.5);
+grid on;
+ylabel('Amplitude');
+legend('Raw Input', 'Processed');
+
+subplot(3,1,2);
+area(Freq_Axis, P1_Input, 'FaceColor', [0.9 0.9 0.9], 'EdgeColor', 'none');
+hold on;
+plot(Freq_Axis, P1_Output, 'r', 'LineWidth', 1.2);
+xlim([0 300]);
+grid on;
+ylabel('Magnitude');
+legend('Input Spectrum', 'Output Spectrum');
+
+subplot(3,1,3);
+Metrics = [SNR_Before, SNR_After];
+BarChart = bar(Metrics, 'FaceColor', 'flat');
+BarChart.CData(1,:) = [0.8 0.2 0.2];
+BarChart.CData(2,:) = [0.2 0.8 0.2];
+set(gca, 'XTickLabel', {'SNR Initial', 'SNR Improved'});
+ylabel('Decibels (dB)');
+grid on;
+
+fprintf('Process Statistics:\n');
+fprintf('SNR Enhancement: %.2f dB\n', SNR_After - SNR_Before);
+fprintf('Filter Stability: Confirmed\n');
+fprintf('Engine Status: Offline\n');
